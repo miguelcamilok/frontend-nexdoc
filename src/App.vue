@@ -1,183 +1,287 @@
 <template>
-  <div class="app">
-    <!-- ─── Header ─────────────────────────────── -->
-    <header class="header">
-      <div class="container header-inner">
-        <div class="logo">
-          <svg width="36" height="36" viewBox="0 0 100 100" fill="none">
-            <defs>
-              <linearGradient id="lg" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#818cf8"/>
-                <stop offset="100%" stop-color="#a78bfa"/>
-              </linearGradient>
-            </defs>
-            <rect x="15" y="10" width="50" height="65" rx="6" fill="url(#lg)" opacity=".9"/>
-            <rect x="35" y="25" width="50" height="65" rx="6" fill="url(#lg)" opacity=".45"/>
-            <rect x="25" y="30" width="24" height="3" rx="1.5" fill="#fff"/>
-            <rect x="25" y="37" width="30" height="3" rx="1.5" fill="#fff" opacity=".65"/>
-            <rect x="25" y="44" width="26" height="3" rx="1.5" fill="#fff" opacity=".4"/>
-          </svg>
-          <div>
-            <h1 class="logo-title">NexDoc</h1>
-            <p class="logo-sub">Procesamiento en la Nube</p>
-          </div>
-        </div>
-        <div class="header-pill">
-          <span class="dot" :class="backend"></span>
-          <span class="dot-text">{{ backendLabel }}</span>
-        </div>
-      </div>
-    </header>
+  <a href="#main" class="skip-link">Saltar al contenido</a>
 
-    <!-- ─── Main ───────────────────────────────── -->
-    <main class="main">
-      <div class="container">
+  <AppNav
+    :section="section"
+    :backend="backend"
+    :job-running="view === 'progress'"
+    :job-percent="job?.percent || 0"
+    @navigate="navigate"
+    @retry="checkBackend(true)"
+  />
+
+  <main id="main" class="main">
+    <Transition name="view" mode="out-in">
+      <KeepAlive include="UploadForm" :max="1">
+        <GuideView v-if="section === 'guide'" :target="guideTarget" @start="navigate('process')" @structure="navigate('structure')" />
+        <StructureView v-else-if="section === 'structure'" @start="navigate('process')" @guide="navigate('guide')" />
         <UploadForm
-          v-if="view === 'form'"
+          v-else-if="view === 'form'"
+          :key="formKey"
           @submit="onSubmit"
+          @guide="navigate('guide')"
+          @structure="navigate('structure')"
         />
+        <Progress v-else-if="view === 'progress'" :job="job" :started-at="startedAt" />
+        <Results v-else-if="view === 'results'" :data="results" @reset="reset" />
+      </KeepAlive>
+    </Transition>
+  </main>
 
-        <Progress
-          v-if="view === 'progress'"
-          :message="progressMsg"
-        />
+  <AppFooter :backend="backend" @navigate="navigate" @retry="checkBackend(true)" />
 
-        <Results
-          v-if="view === 'results'"
-          :data="results"
-          @reset="reset"
-        />
+  <!-- Error -->
+  <BaseModal
+    v-model:open="errorOpen"
+    :icon="PhXCircle"
+    tone="red"
+    :title="errorView.title"
+    :subtitle="errorView.subtitle"
+    size="md"
+    sound="error"
+  >
+    <template v-if="errorView.kind === 'longpath'">
+      <p class="footnote">Ejecute esto en PowerShell como administrador y reinicie el servidor:</p>
+      <pre class="code">New-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name 'LongPathsEnabled' -Value 1 -PropertyType DWORD -Force</pre>
+    </template>
+    <pre v-else class="code code--wrap">{{ errorMsg }}</pre>
+    <template #footer>
+      <button class="btn btn--secondary" type="button" @click="copyError">
+        <PhCopy :size="16" /> Copiar detalle
+      </button>
+      <button class="btn btn--primary" type="button" @click="errorOpen = false">Volver al formulario</button>
+    </template>
+  </BaseModal>
 
-        <!-- Error -->
-        <div v-if="view === 'error'" class="card anim-fade" style="border-color:rgba(239,68,68,.2);background:rgba(239,68,68,.04);">
-          <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:.75rem;">
-            <span style="font-size:1.5rem;">⚠️</span>
-            <h2>Error</h2>
-          </div>
-          <template v-if="errorMsg.includes('intente comprimir en ZIP')">
-            <p style="color:var(--error-400);white-space:pre-wrap;font-size:.9rem;font-weight:600;">No se pudo leer el archivo RAR. Por favor comprima la carpeta en formato ZIP e intente de nuevo.</p>
-          </template>
-          <template v-else-if="errorMsg.includes('No such file') || errorMsg.includes('ruta especificada') || errorMsg.includes('WinError 3')">
-            <div style="color:var(--error-400);font-size:.9rem;line-height:1.4;">
-              <strong>Los nombres de archivos son demasiado largos para Windows.</strong><br><br>
-              Solución: Ejecute como administrador en PowerShell:<br>
-              <div style="margin:.5rem 0;padding:.5rem;background:rgba(0,0,0,0.15);border:1px solid rgba(255,255,255,0.1);border-radius:4px;user-select:all;font-family:monospace;font-size:0.8rem;">
-                New-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name 'LongPathsEnabled' -Value 1 -PropertyType DWORD -Force
-              </div>
-              Luego reinicie el servidor.
-            </div>
-          </template>
-          <template v-else>
-            <p style="color:var(--error-400);white-space:pre-wrap;font-size:.9rem;">{{ errorMsg }}</p>
-          </template>
-          <button class="btn btn-secondary mt-4" @click="reset">Intentar de Nuevo</button>
-        </div>
-      </div>
-    </main>
-
-    <footer class="footer">
-      <div class="container text-center">
-        <p style="font-size:.7rem;color:var(--text-muted);">NexDoc v2.0 — Cloud-ready</p>
-      </div>
-    </footer>
-  </div>
+  <ToastHost />
 </template>
 
-<script>
-import { ref, onMounted } from 'vue'
-import { processDocuments, checkHealth } from './services/api.js'
+<script setup>
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { PhXCircle, PhCopy } from '@phosphor-icons/vue'
+import { processDocuments, processBatch, checkHealth, fetchProgress, newJobId } from './services/api.js'
 import UploadForm from './components/UploadForm.vue'
 import Progress from './components/Progress.vue'
 import Results from './components/Results.vue'
+import GuideView from './components/GuideView.vue'
+import StructureView from './components/StructureView.vue'
+import AppNav from './components/AppNav.vue'
+import AppFooter from './components/AppFooter.vue'
+import BaseModal from './components/ui/BaseModal.vue'
+import ToastHost from './components/ui/ToastHost.vue'
+import { useTheme } from './composables/useTheme.js'
+import { toast } from './composables/useToast.js'
 
-export default {
-  name: 'App',
-  components: { UploadForm, Progress, Results },
-  setup() {
-    const view = ref('form')        // form | progress | results | error
-    const results = ref(null)
-    const errorMsg = ref('')
-    const progressMsg = ref('')
-    const backend = ref('offline')
-    const backendLabel = ref('Verificando…')
+useTheme()
 
-    onMounted(async () => {
-      try {
-        await checkHealth()
-        backend.value = 'online'
-        backendLabel.value = 'Conectado'
-      } catch {
-        backend.value = 'offline'
-        backendLabel.value = 'Desconectado'
-      }
-    })
+const view = ref('form') // form | progress | results
+const results = ref(null)
+const job = ref(null)
+const startedAt = ref(Date.now())
+const formKey = ref(0)
 
-    async function onSubmit(payload) {
-      console.log('carpetas file:', payload?.carpetasZip?.name, payload?.carpetasZip?.size)
-      view.value = 'progress'
-      progressMsg.value = 'Subiendo archivos al servidor…'
-      errorMsg.value = ''
+const errorMsg = ref('')
+const errorOpen = ref(false)
 
-      try {
-        progressMsg.value = 'Procesando documentos. Esto puede tomar varios minutos…'
-        const data = await processDocuments(payload)
+const backend = ref('checking') // checking | online | offline
 
-        if (data.status === 'error') {
-          errorMsg.value = (data.errors || []).join('\n') || 'Error desconocido'
-          view.value = 'error'
-        } else {
-          results.value = data
-          view.value = 'results'
-        }
-      } catch (err) {
-        errorMsg.value =
-          err.response?.data?.detail ||
-          (err.response?.data?.errors || []).join('\n') ||
-          err.message ||
-          'Error de conexión'
-        view.value = 'error'
-      }
-    }
+/* ── Sections: process | guide, mirrored in the URL hash ────────────── */
+const HASHES = { process: '#/', guide: '#/guia', structure: '#/estructura' }
+const sectionFromHash = () =>
+  location.hash.startsWith('#/guia') ? 'guide' : location.hash.startsWith('#/estructura') ? 'structure' : 'process'
+const section = ref(sectionFromHash())
+const guideTarget = ref('')
 
-    function reset() {
-      view.value = 'form'
-      results.value = null
-      errorMsg.value = ''
-    }
-
-    return { view, results, errorMsg, progressMsg, backend, backendLabel, onSubmit, reset }
-  },
+function navigate(to, anchor = '') {
+  const changed = section.value !== to
+  section.value = to
+  guideTarget.value = anchor
+  const hash = HASHES[to] || '#/'
+  if (location.hash !== hash) history.pushState(null, '', hash)
+  if (changed && !anchor) window.scrollTo({ top: 0, behavior: 'instant' })
+  if (!changed && anchor) {
+    // same view: force the watcher by resetting the anchor
+    guideTarget.value = ''
+    requestAnimationFrame(() => (guideTarget.value = anchor))
+  }
 }
+
+function onHash() {
+  section.value = sectionFromHash()
+}
+
+/* ── Backend status ─────────────────────────────────────────────────── */
+async function checkBackend(manual = false) {
+  const before = backend.value
+  if (manual) backend.value = 'checking'
+  try {
+    await checkHealth()
+    backend.value = 'online'
+    if (manual && before !== 'online') toast('success', 'Servidor conectado', '', { duration: 2400 })
+  } catch {
+    backend.value = 'offline'
+    if (manual || before === 'online') {
+      toast('error', 'Sin conexión con el servidor', 'Verifique que el backend esté encendido en el puerto 8000.')
+    }
+  }
+}
+
+/* ── Progress polling ───────────────────────────────────────────────── */
+let pollTimer = null
+function stopPolling() {
+  clearInterval(pollTimer)
+  pollTimer = null
+}
+function startPolling(jobId) {
+  stopPolling()
+  pollTimer = setInterval(async () => {
+    try {
+      const data = await fetchProgress(jobId)
+      if (data.status !== 'unknown') job.value = data
+    } catch {
+      /* a failed poll is not fatal: the upload keeps running */
+    }
+  }, 1200)
+}
+
+/* Tab title mirrors progress, so the job can be followed from another tab */
+const BASE_TITLE = 'NexDoc'
+watch([view, () => job.value?.percent], () => {
+  document.title =
+    view.value === 'progress' ? `${Math.round(job.value?.percent || 0)}% · ${BASE_TITLE}` : BASE_TITLE
+})
+
+/* ── Submit ─────────────────────────────────────────────────────────── */
+async function onSubmit(payload) {
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission().catch(() => {}) // to be told when a long job ends
+  }
+  section.value = 'process'
+  const jobId = newJobId()
+  startedAt.value = Date.now()
+  job.value = { phase: 'upload', phase_label: 'Subiendo archivos al servidor', percent: 0, message: 'Subiendo archivos al servidor…' }
+  view.value = 'progress'
+  window.scrollTo({ top: 0 })
+  startPolling(jobId)
+
+  try {
+    const data =
+      payload.mode === 'batch'
+        ? await processBatch({ ...payload, jobId })
+        : await processDocuments({ ...payload, jobId })
+
+    if (data.status === 'error') {
+      showError((data.errors || []).join('\n') || 'Error desconocido')
+      return
+    }
+    results.value = data
+    view.value = 'results'
+    if (section.value === 'process') window.scrollTo({ top: 0 })
+    announceDone(data)
+  } catch (err) {
+    showError(
+      err.response?.data?.detail ||
+        (err.response?.data?.errors || []).join('\n') ||
+        err.message ||
+        'Error de conexión'
+    )
+  } finally {
+    stopPolling()
+  }
+}
+
+function announceDone(data) {
+  const secs = Math.round((Date.now() - startedAt.value) / 1000)
+  const took = secs >= 60 ? `${Math.floor(secs / 60)} min ${secs % 60} s` : `${secs} s`
+  if (data.errors?.length) {
+    toast('error', 'Terminó con errores', `${data.errors.length} errores · ${took}`)
+  } else if (data.unmatched) {
+    toast('warning', 'Terminó con pendientes', `${data.unmatched} participantes sin carpeta · ${took}`)
+  } else {
+    toast('success', 'Procesamiento terminado', `${data.matched} participantes en ${took}`)
+  }
+  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+    new Notification('NexDoc', { body: `Procesamiento terminado: ${data.matched} de ${data.total_participants}` })
+  }
+}
+
+function showError(message) {
+  errorMsg.value = String(message)
+  section.value = 'process'
+  view.value = 'form' // the form is kept alive, so the chosen files are still there
+  errorOpen.value = true
+}
+
+const errorView = computed(() => {
+  const m = errorMsg.value
+  if (/RAR/i.test(m) && /ZIP/i.test(m)) {
+    return { kind: 'rar', title: 'No se pudo abrir el RAR', subtitle: 'Comprima la carpeta en formato ZIP e inténtelo de nuevo.' }
+  }
+  if (/No such file|ruta especificada|WinError 3/i.test(m)) {
+    return { kind: 'longpath', title: 'Rutas demasiado largas', subtitle: 'Windows limita las rutas a 260 caracteres.' }
+  }
+  if (/timeout|Network Error/i.test(m)) {
+    return { kind: 'network', title: 'Se perdió la conexión', subtitle: 'El servidor puede seguir trabajando. Revise la consola del backend.' }
+  }
+  return { kind: 'generic', title: 'No se pudo completar', subtitle: 'El servidor respondió con este detalle:' }
+})
+
+async function copyError() {
+  try {
+    await navigator.clipboard.writeText(errorMsg.value)
+    toast('success', 'Detalle copiado', '', { duration: 2000 })
+  } catch {
+    /* clipboard blocked */
+  }
+}
+
+function reset() {
+  stopPolling()
+  results.value = null
+  job.value = null
+  if (view.value === 'results') formKey.value++ // fresh form after a finished run
+  view.value = 'form'
+  navigate('process')
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+onMounted(() => {
+  checkBackend()
+  window.addEventListener('popstate', onHash)
+})
+onUnmounted(() => {
+  stopPolling()
+  window.removeEventListener('popstate', onHash)
+})
 </script>
 
 <style scoped>
-.app { min-height: 100vh; display: flex; flex-direction: column; }
-
-.header {
-  padding: 1.25rem 0;
-  border-bottom: 1px solid var(--border-color);
-  background: rgba(6, 10, 20, 0.85);
-  backdrop-filter: blur(18px);
-  position: sticky; top: 0; z-index: 100;
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -40px;
+  z-index: 200;
+  padding: 8px 14px;
+  border-radius: var(--r-sm);
+  background: var(--accent);
+  color: #fff;
+  transition: top 160ms var(--ease-out);
 }
-.header-inner { display: flex; align-items: center; justify-content: space-between; }
-.logo { display: flex; align-items: center; gap: .875rem; }
-.logo-title { font-size: 1.35rem; }
-.logo-sub { font-size: .75rem; color: var(--text-muted); margin-top: .1rem; }
+.skip-link:focus { top: 12px; }
 
-.header-pill {
-  display: flex; align-items: center; gap: .45rem;
-  padding: .4rem .85rem;
-  background: var(--bg-glass);
-  border: 1px solid var(--border-color);
-  border-radius: 100px;
+.main { min-height: calc(100dvh - 68px); }
+
+.code {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--bg-inset);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text);
+  overflow-x: auto;
+  user-select: all;
 }
-.dot { width: 7px; height: 7px; border-radius: 50%; }
-.dot.online { background: var(--success-400); box-shadow: 0 0 8px rgba(74,222,128,.35); }
-.dot.offline { background: var(--error-400); animation: pulse 2s infinite; }
-.dot-text { font-size: .7rem; font-weight: 600; color: var(--text-muted); }
-
-.main { flex: 1; padding: 2.5rem 0; }
-
-.footer { padding: 1.25rem 0; border-top: 1px solid var(--border-color); }
+.code--wrap { white-space: pre-wrap; word-break: break-word; user-select: text; max-height: 320px; overflow: auto; }
 </style>
