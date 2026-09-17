@@ -1,140 +1,189 @@
 <template>
-  <div class="progress-section">
-    <div class="card progress-card anim-fade">
-      <!-- Rings -->
-      <div class="rings-box">
-        <div class="ring r1"></div>
-        <div class="ring r2"></div>
-        <div class="ring r3"></div>
+  <section class="progress container container--narrow">
+    <div class="panel rise">
+      <div class="ring-wrap" role="progressbar" :aria-valuenow="percent" aria-valuemin="0" aria-valuemax="100">
+        <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="ring-track" cx="60" cy="60" :r="R" />
+          <circle
+            class="ring-fill"
+            cx="60"
+            cy="60"
+            :r="R"
+            :stroke-dasharray="CIRC"
+            :stroke-dashoffset="CIRC * (1 - Math.max(percent, 1.5) / 100)"
+          />
+        </svg>
         <div class="ring-center">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-            <polyline points="14 2 14 8 20 8"/>
-          </svg>
+          <span class="ring-value tabular">{{ percent }}</span>
+          <span class="ring-unit">%</span>
         </div>
       </div>
 
-      <h2 class="prog-title">Procesando documentos…</h2>
-      <p class="prog-msg">{{ message }}</p>
+      <div class="head">
+        <h1 class="title-2">{{ current.label }}</h1>
+        <Transition name="msg" mode="out-in">
+          <p :key="job?.message || ''" class="footnote">{{ job?.message || 'Preparando…' }}</p>
+        </Transition>
+      </div>
 
-      <!-- Steps -->
-      <div class="steps">
-        <div v-for="(s, i) in steps" :key="i" class="step-row" :class="{ active: i <= tick, done: i < tick }">
-          <span class="step-dot">
-            <template v-if="i < tick">✓</template>
-            <template v-else-if="i === tick"><span class="spinner" style="width:12px;height:12px;border-width:2px;"></span></template>
-            <template v-else>{{ i + 1 }}</template>
+      <div class="meta">
+        <div class="meta-item">
+          <PhTimer :size="16" />
+          <span class="tabular">{{ elapsedLabel }}</span>
+        </div>
+        <div v-if="job?.municipios_total" class="meta-item">
+          <PhMapPin :size="16" />
+          <span class="tabular">
+            {{ Math.min((job.municipios_done || 0) + 1, job.municipios_total) }} de {{ job.municipios_total }}
+            <template v-if="job.municipio"> · {{ job.municipio }}</template>
           </span>
-          <span class="step-text">{{ s }}</span>
         </div>
-      </div>
-
-      <div class="dots-row">
-        <span class="d"></span><span class="d"></span><span class="d"></span>
+        <div v-if="job?.participantes_total" class="meta-item">
+          <PhUsers :size="16" />
+          <span class="tabular">{{ job.participantes_done || 0 }} / {{ job.participantes_total }}</span>
+        </div>
       </div>
     </div>
-  </div>
+
+    <ol class="group steps rise" style="--i: 1">
+      <li
+        v-for="(s, i) in phases"
+        :key="s.key"
+        class="row row--icon step"
+        :class="{ 'is-done': i < currentIndex, 'is-active': i === currentIndex }"
+      >
+        <span class="step-mark">
+          <Transition name="mark" mode="out-in">
+            <PhCheckCircle v-if="i < currentIndex" key="done" :size="24" weight="fill" />
+            <span v-else-if="i === currentIndex" key="active" class="spinner" />
+            <span v-else key="todo" class="step-dot" />
+          </Transition>
+        </span>
+        <span class="row-text row-title">{{ s.label }}</span>
+      </li>
+    </ol>
+
+    <p class="footnote note rise" style="--i: 2">
+      <PhInfo :size="15" weight="fill" />
+      Puede cambiar de pestaña; el proceso sigue en el servidor. Le avisaré con un sonido al terminar.
+    </p>
+  </section>
 </template>
 
-<script>
-import { ref, onMounted, onUnmounted } from 'vue'
+<script setup>
+import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
+import { PhTimer, PhMapPin, PhUsers, PhCheckCircle, PhInfo } from '@phosphor-icons/vue'
 
-export default {
-  name: 'Progress',
-  props: { message: String },
-  setup() {
-    const steps = [
-      'Subir archivos al servidor',
-      'Extraer carpeta ZIP',
-      'Analizar participantes del municipio',
-      'Emparejar carpetas y documentos',
-      'Extraer datos de PDFs (DTJ)',
-      'Generar inventario y checklist',
-      'Crear ZIP de resultados',
-    ]
-    const tick = ref(0)
-    let iv
+const props = defineProps({
+  job: { type: Object, default: null },
+  startedAt: { type: Number, default: () => Date.now() },
+})
 
-    onMounted(() => { iv = setInterval(() => { if (tick.value < steps.length - 1) tick.value++ }, 2800) })
-    onUnmounted(() => clearInterval(iv))
+const R = 52
+const CIRC = 2 * Math.PI * R
 
-    return { steps, tick }
-  },
-}
+const DEFAULT_PHASES = [
+  { key: 'upload', label: 'Subiendo archivos al servidor' },
+  { key: 'extract', label: 'Descomprimiendo el archivo' },
+  { key: 'read_excel', label: 'Leyendo la Base Principal' },
+  { key: 'group', label: 'Agrupando carpetas por municipio' },
+  { key: 'process', label: 'Procesando participantes' },
+  { key: 'zip', label: 'Generando el ZIP de resultados' },
+]
+
+const phases = computed(() => (props.job?.phases?.length ? props.job.phases : DEFAULT_PHASES))
+const percent = computed(() => Math.max(0, Math.min(100, Math.round(props.job?.percent ?? 0))))
+const currentIndex = computed(() => {
+  const key = props.job?.phase
+  if (key === 'done') return phases.value.length
+  const i = phases.value.findIndex((p) => p.key === key)
+  return i === -1 ? 0 : i
+})
+const current = computed(() => phases.value[Math.min(currentIndex.value, phases.value.length - 1)])
+
+const now = ref(Date.now())
+let timer = null
+onMounted(() => { timer = setInterval(() => (now.value = Date.now()), 1000) })
+onBeforeUnmount(() => clearInterval(timer))
+
+const elapsedLabel = computed(() => {
+  const s = Math.max(0, Math.floor((now.value - props.startedAt) / 1000))
+  const m = Math.floor(s / 60)
+  return `${m}:${String(s % 60).padStart(2, '0')}`
+})
 </script>
 
 <style scoped>
-.progress-section { max-width: 520px; margin: 0 auto; }
-.progress-card { text-align: center; padding: 2.75rem 2rem; }
+.progress { display: flex; flex-direction: column; gap: 20px; padding-top: 56px; padding-bottom: 72px; }
 
-/* Rings */
-.rings-box { position: relative; width: 110px; height: 110px; margin: 0 auto 1.75rem; }
-.ring {
-  position: absolute; border-radius: 50%;
-  border: 2px solid transparent;
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  padding: 40px 24px 28px;
+  border-radius: var(--r-xl);
+  background: var(--bg-grouped);
+  box-shadow: var(--shadow-sm), var(--edge-highlight);
+  text-align: center;
 }
-.r1 {
-  inset: 0;
-  border-top-color: var(--primary-500);
-  border-right-color: rgba(99,102,241,.2);
-  animation: spin 2s linear infinite;
-}
-.r2 {
-  inset: 12px;
-  border-bottom-color: var(--accent-500);
-  border-left-color: rgba(139,92,246,.2);
-  animation: spin 2.8s linear infinite reverse;
-}
-.r3 {
-  inset: 24px;
-  border-top-color: var(--primary-400);
-  border-right-color: rgba(99,102,241,.15);
-  animation: spin 1.6s linear infinite;
+
+.ring-wrap { position: relative; width: 168px; height: 168px; }
+.ring { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring-track { fill: none; stroke: var(--fill); stroke-width: 9; }
+.ring-fill {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 9;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 700ms var(--ease-out);
 }
 .ring-center {
-  position: absolute; inset: 0;
-  display: flex; align-items: center; justify-content: center;
-  color: var(--primary-400);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ring-value { font-family: var(--font-display); font-size: 44px; font-weight: 650; letter-spacing: -0.04em; line-height: 1; }
+.ring-unit { font-size: 18px; font-weight: 600; color: var(--text-2); margin: 12px 0 0 2px; }
+
+.head { display: flex; flex-direction: column; gap: 6px; max-width: 44ch; }
+.head .footnote { min-height: 1.4em; }
+
+.meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--r-full);
+  background: var(--fill);
+  font-size: 13px;
+  color: var(--text-2);
 }
 
-.prog-title { font-size: 1.2rem; margin-bottom: .4rem; }
-.prog-msg { font-size: .85rem; color: var(--text-muted); margin-bottom: 1.75rem; }
+.steps { list-style: none; }
+.step { min-height: 52px; }
+.step .row-title { color: var(--text-3); font-weight: 500; transition: color 240ms ease; }
+.step.is-active .row-title { color: var(--text); font-weight: 600; }
+.step.is-done .row-title { color: var(--text-2); }
+.step-mark { display: grid; place-items: center; width: 36px; height: 24px; color: var(--accent); }
+.step.is-done .step-mark { color: var(--green); }
+.step-mark .spinner { width: 20px; height: 20px; border-width: 2.5px; }
+.step-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--fill-strong); }
 
-/* Steps */
-.steps {
-  display: flex; flex-direction: column; gap: .6rem;
-  max-width: 300px; margin: 0 auto 1.5rem; text-align: left;
-}
-.step-row {
-  display: flex; align-items: center; gap: .6rem;
-  opacity: .3; transition: opacity .3s;
-}
-.step-row.active { opacity: 1; }
-.step-row.done { opacity: .6; }
-.step-dot {
-  width: 24px; height: 24px; min-width: 24px;
-  display: flex; align-items: center; justify-content: center;
-  border-radius: 50%;
-  background: var(--bg-glass);
-  border: 1px solid var(--border-color);
-  font-size: .65rem; font-weight: 700; color: var(--text-muted);
-}
-.step-row.active .step-dot { border-color: var(--primary-500); background: rgba(99,102,241,.08); }
-.step-row.done .step-dot { border-color: var(--success-500); background: rgba(34,197,94,.08); color: var(--success-400); }
-.step-text { font-size: .8rem; color: var(--text-secondary); font-weight: 500; }
-.step-row.active .step-text { color: var(--text-primary); }
+.note { display: flex; gap: 8px; justify-content: center; text-align: center; }
+.note svg { color: var(--text-3); margin-top: 2px; }
 
-/* Dots */
-.dots-row { display: flex; justify-content: center; gap: .3rem; }
-.d {
-  width: 5px; height: 5px; border-radius: 50%; background: var(--primary-500);
-  animation: dotP 1.4s ease-in-out infinite;
-}
-.d:nth-child(2) { animation-delay: .2s; }
-.d:nth-child(3) { animation-delay: .4s; }
-@keyframes dotP {
-  0%,60%,100% { transform: scale(.5); opacity: .25; }
-  30% { transform: scale(1); opacity: 1; }
-}
+.msg-enter-active { transition: opacity 220ms ease, transform 260ms var(--ease-out); }
+.msg-leave-active { transition: opacity 120ms ease; }
+.msg-enter-from { opacity: 0; transform: translateY(4px); }
+.msg-leave-to { opacity: 0; }
+
+.mark-enter-active { transition: transform 360ms var(--ease-out), opacity 200ms ease; }
+.mark-leave-active { transition: opacity 100ms ease; }
+.mark-enter-from { transform: scale(0.5); opacity: 0; }
+.mark-leave-to { opacity: 0; }
 </style>
