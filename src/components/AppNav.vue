@@ -1,7 +1,7 @@
 <template>
   <header class="nav-wrap">
     <nav class="nav" :class="{ 'is-scrolled': scrolled }" aria-label="Principal">
-      <button class="brand" type="button" aria-label="NexDoc, ir a procesar" @click="$emit('navigate', 'process')">
+      <button class="brand" type="button" aria-label="NexDoc, ir a Encarpetado" @click="$emit('navigate', 'process')">
         <LogoMark :size="28" />
         <span class="brand-text">
           <span class="brand-name">NexDoc</span>
@@ -63,7 +63,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { PhUploadSimple, PhBookOpenText, PhTreeStructure } from '@phosphor-icons/vue'
+import { PhUploadSimple, PhBookOpenText, PhTreeStructure, PhTag } from '@phosphor-icons/vue'
 import LogoMark from './ui/LogoMark.vue'
 import AppearanceMenu from './AppearanceMenu.vue'
 
@@ -76,7 +76,8 @@ const props = defineProps({
 defineEmits(['navigate', 'retry'])
 
 const TABS = [
-  { value: 'process', label: 'Procesar', icon: PhUploadSimple },
+  { value: 'process', label: 'Encarpetado', icon: PhUploadSimple },
+  { value: 'rotulos', label: 'Rótulos', icon: PhTag },
   { value: 'structure', label: 'Estructura', icon: PhTreeStructure },
   { value: 'guide', label: 'Guía', icon: PhBookOpenText },
 ]

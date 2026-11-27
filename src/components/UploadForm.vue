@@ -2,7 +2,7 @@
   <section class="form container container--narrow">
     <!-- Hero -->
     <header class="hero rise">
-      <p class="eyebrow">Procesamiento documental</p>
+      <p class="eyebrow">Encarpetado</p>
       <h1 class="large-title">{{ mode === 'batch' ? 'Procesar una entrega' : 'Procesar un municipio' }}</h1>
       <p class="subhead">
         Cruza la Base Principal con las carpetas, las renombra en orden y actualiza

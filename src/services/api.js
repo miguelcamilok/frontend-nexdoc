@@ -86,6 +86,39 @@ export async function fetchEntregas(principal, municipio = '') {
   return data
 }
 
+/**
+ * Rótulos: read the resolutions of every participant folder.
+ * @param {Object} params
+ * @param {Array}  params.carpetas  [{id, carpeta, vacia, files: [index]}]
+ * @param {File[]} params.files     candidate PDFs, referenced by index from carpetas
+ */
+export async function scanRotulos({ carpetas, files, jobId, onUploadProgress }) {
+  const fd = new FormData()
+  fd.append('manifest', JSON.stringify({ carpetas }))
+  files.forEach((f, i) => fd.append(`f${i}`, f))
+  const { data } = await api.post('/rotulos/scan', fd, {
+    params: { job_id: jobId },
+    timeout: 0,
+    onUploadProgress,
+  })
+  return data
+}
+
+/** One replacement resolution uploaded from the review screen. */
+export async function parseRotulo(file, carpeta) {
+  const fd = new FormData()
+  fd.append('file', file)
+  fd.append('carpeta', carpeta)
+  const { data } = await api.post('/rotulos/parse', fd, { timeout: 180000 })
+  return data
+}
+
+/** Reviewed labels -> file blob. formato: 'xlsx' | 'pdf' */
+export async function exportRotulos(formato, nombre, items) {
+  const { data } = await api.post(`/rotulos/export/${formato}`, { nombre, items }, { responseType: 'blob', timeout: 180000 })
+  return data
+}
+
 export async function checkHealth() {
   const { data } = await api.get('/health')
   return data
