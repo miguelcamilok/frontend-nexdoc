@@ -12,7 +12,7 @@
         <span class="meta-pill"><PhListNumbers :size="15" /> 8 pasos</span>
         <span class="meta-pill"><PhClock :size="15" /> 5 min de lectura</span>
         <button class="btn btn--primary btn--sm" type="button" @click="$emit('start')">
-          Ir a procesar <PhArrowRight :size="15" weight="bold" />
+          Ir a Encarpetado <PhArrowRight :size="15" weight="bold" />
         </button>
       </div>
     </header>
@@ -158,7 +158,7 @@
           <StepHead :n="4" :icon="PhUploadSimple" tone="blue" :title="STEPS[3].title" />
           <div class="step-body">
             <div class="step-text">
-              <p>En <strong>Procesar</strong>, elija el modo y agregue los archivos arrastrándolos o con clic.</p>
+              <p>En <strong>Encarpetado</strong>, elija el modo y agregue los archivos arrastrándolos o con clic.</p>
               <div class="modes">
                 <div class="mode">
                   <PhFolders :size="20" weight="fill" class="c-blue" />
@@ -337,7 +337,7 @@
             <p class="footnote">Tenga a mano la Base Principal y el ZIP de la entrega.</p>
           </div>
           <button class="btn btn--primary btn--lg" type="button" @click="$emit('start')">
-            Procesar una entrega <PhArrowRight :size="18" weight="bold" />
+            Encarpetar una entrega <PhArrowRight :size="18" weight="bold" />
           </button>
         </div>
       </div>

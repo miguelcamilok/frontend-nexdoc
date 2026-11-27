@@ -246,7 +246,7 @@
       <div class="cta-actions">
         <button class="btn btn--glass btn--lg" type="button" @click="$emit('guide')">Ver la guía</button>
         <button class="btn btn--white btn--lg" type="button" @click="$emit('start')">
-          Procesar entrega <PhArrowRight :size="18" weight="bold" />
+          Encarpetar entrega <PhArrowRight :size="18" weight="bold" />
         </button>
       </div>
     </div>

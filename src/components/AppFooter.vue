@@ -25,7 +25,7 @@
           <div class="footer-cols">
             <div class="col">
               <p class="col-title">Usar</p>
-              <button type="button" @click="$emit('navigate', 'process')">Procesar una entrega</button>
+              <button type="button" @click="$emit('navigate', 'process')">Encarpetar una entrega</button>
               <button type="button" @click="$emit('navigate', 'guide')">Guía paso a paso</button>
               <button type="button" @click="$emit('navigate', 'structure')">Estructura de carpetas</button>
               <button type="button" @click="$emit('navigate', 'guide', 'problemas')">Problemas frecuentes</button>

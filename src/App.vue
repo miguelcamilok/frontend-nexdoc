@@ -12,8 +12,10 @@
 
   <main id="main" class="main">
     <Transition name="view" mode="out-in">
-      <KeepAlive include="UploadForm" :max="1">
-        <GuideView v-if="section === 'guide'" :target="guideTarget" @start="navigate('process')" @structure="navigate('structure')" />
+      <!-- RotulosView needs its own key: KeepAlive caches by key, and UploadForm's :key="formKey" starts at 0 like a v-if branch key -->
+      <KeepAlive include="UploadForm,RotulosView">
+        <RotulosView v-if="section === 'rotulos'" key="rotulos" />
+        <GuideView v-else-if="section === 'guide'" :target="guideTarget" @start="navigate('process')" @structure="navigate('structure')" />
         <StructureView v-else-if="section === 'structure'" @start="navigate('process')" @guide="navigate('guide')" />
         <UploadForm
           v-else-if="view === 'form'"
@@ -65,6 +67,7 @@ import Progress from './components/Progress.vue'
 import Results from './components/Results.vue'
 import GuideView from './components/GuideView.vue'
 import StructureView from './components/StructureView.vue'
+import RotulosView from './components/RotulosView.vue'
 import AppNav from './components/AppNav.vue'
 import AppFooter from './components/AppFooter.vue'
 import BaseModal from './components/ui/BaseModal.vue'
@@ -86,9 +89,12 @@ const errorOpen = ref(false)
 const backend = ref('checking') // checking | online | offline
 
 /* ── Sections: process | guide, mirrored in the URL hash ────────────── */
-const HASHES = { process: '#/', guide: '#/guia', structure: '#/estructura' }
+const HASHES = { process: '#/', guide: '#/guia', structure: '#/estructura', rotulos: '#/rotulos' }
 const sectionFromHash = () =>
-  location.hash.startsWith('#/guia') ? 'guide' : location.hash.startsWith('#/estructura') ? 'structure' : 'process'
+  location.hash.startsWith('#/guia') ? 'guide'
+  : location.hash.startsWith('#/estructura') ? 'structure'
+  : location.hash.startsWith('#/rotulos') ? 'rotulos'
+  : 'process'
 const section = ref(sectionFromHash())
 const guideTarget = ref('')
 
